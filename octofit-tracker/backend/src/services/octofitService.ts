@@ -113,8 +113,51 @@ export async function getLeaderboard() {
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
 }
 
-export async function suggestWorkouts(_userEmail: string) {
-  return Workout.find().limit(1).lean();
+export async function suggestWorkouts(userEmail: string) {
+  if (typeof userEmail !== 'string' || !userEmail.trim()) {
+    throw notFound('User not found');
+  }
+
+  const user = await User.findOne({ email: decodeURIComponent(userEmail).trim() }).lean();
+  if (!user) throw notFound('User not found');
+
+  const recentActivity = await Activity.findOne({ user: user._id })
+    .sort({ occurredAt: -1, _id: -1 })
+    .lean();
+
+  const activityToFocus: Record<string, string> = {
+    run: 'endurance',
+    cycle: 'endurance',
+    walk: 'mobility',
+    strength: 'strength',
+  };
+  const focus = recentActivity?.type
+    ? activityToFocus[String(recentActivity.type).toLowerCase()] ?? user.fitnessGoal
+    : user.fitnessGoal;
+
+  if (!focus) {
+    const fallback = await Workout.find().limit(1).lean();
+    return fallback.map((workout) => ({
+      ...workout,
+      reason: 'Suggested as a general activity recommendation.',
+    }));
+  }
+
+  const matching = await Workout.find({ focus }).lean();
+  if (matching.length > 0) {
+    return matching.map((workout) => ({
+      ...workout,
+      reason: recentActivity
+        ? `Matches your recent ${String(recentActivity.type).toLowerCase()} activity and ${focus} focus.`
+        : `Matches your ${focus} fitness goal.`,
+    }));
+  }
+
+  const fallback = await Workout.find().limit(1).lean();
+  return fallback.map((workout) => ({
+    ...workout,
+    reason: `Matches your ${focus} fitness goal or recent activity pattern.`,
+  }));
 }
 
 export { User };
