@@ -4,13 +4,13 @@ import { getJson } from '../api/client.js';
 type Props = {
   title: string;
   description: string;
-  path: string;
+  load: () => Promise<Record<string, Record<string, unknown>[]>>;
   itemsKey: string;
   emptyText: string;
   renderItem: (item: Record<string, unknown>, index: number) => ReactNode;
 };
 
-export function CapabilityCard({ title, description, path, itemsKey, emptyText, renderItem }: Props) {
+export function CapabilityCard({ title, description, load, itemsKey, emptyText, renderItem }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [items, setItems] = useState<Record<string, unknown>[] | null>(null);
@@ -19,7 +19,7 @@ export function CapabilityCard({ title, description, path, itemsKey, emptyText, 
     let active = true;
     setLoading(true);
     setError('');
-    getJson<Record<string, Record<string, unknown>[]>>(path)
+    load()
       .then((data) => {
         if (active) setItems(data[itemsKey] ?? []);
       })
@@ -32,7 +32,7 @@ export function CapabilityCard({ title, description, path, itemsKey, emptyText, 
     return () => {
       active = false;
     };
-  }, [itemsKey, path]);
+  }, [itemsKey, load]);
 
   return (
     <section className="card h-100">
